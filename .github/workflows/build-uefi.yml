@@ -262,8 +262,12 @@ jobs:
         # Make it a file-local pointer instead. Platform sleep only runs when
         # the boot-arg platform-sleep=1 asks for it, so nothing changes at boot.
         run: |
-          f=$(find unixnu/out -path '*ArmCpu/ArmCpu.cpp' | head -1)
-          test -n "$f" || { echo 'ArmCpu.cpp not found in the fetched components'; exit 1; }
+          f=$(find unixnu -name 'ArmCpu.cpp' -not -path '*/.git/*' 2>/dev/null | head -1)
+          if [ -z "$f" ]; then
+            echo "ArmCpu.cpp is not on disk (the kernel came back from the cache); nothing to patch"
+            exit 0
+          fi
+          echo "patching $f"
           python3 - "$f" <<'PY'
           import re, sys
           p = sys.argv[1]
