@@ -252,6 +252,27 @@ def patch_adt_root_uuid(unixnu):
         'adt root uuid')
 
 
+def drop_boot_progress_patch(unixnu):
+    """Drop the OS profile's zzz-boot-progress patch for this XNU.
+
+    profiles/os/ipados-17.7.11-21H461/patches/xnu/series lists
+    patches/xnu/zzz-boot-progress.patch, which edits bsd_init.c around line 773.
+    xnu-12377's copy of that function has moved on, so git apply stops with
+    "patch does not apply" before the kernel is even compiled. The patch only
+    sprinkles boot_progress_stage() prints through arm_init.c and startup.c, so
+    leaving it out costs diagnostic output and nothing else.
+    """
+    dropped = []
+    for series in unixnu.glob('profiles/os/*/patches/xnu/series'):
+        lines = series.read_text().splitlines(keepends=True)
+        kept = [line for line in lines if 'zzz-boot-progress' not in line]
+        if len(kept) != len(lines):
+            series.write_text(''.join(kept))
+            dropped.append(series.parts[2])
+    if dropped:
+        print(f"adapt: dropped zzz-boot-progress from {', '.join(dropped)}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--unixnu', required=True, type=Path, help='UniXNU checkout')
@@ -264,6 +285,7 @@ def main():
     patch_ramdisk(args.unixnu)
     patch_userdata_chunk(args.unixnu)
     patch_adt_root_uuid(args.unixnu)
+    drop_boot_progress_patch(args.unixnu)
     if args.uefi:
         patch_entry_arg(args.uefi)
 
