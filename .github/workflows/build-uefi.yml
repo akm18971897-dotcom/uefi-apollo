@@ -254,6 +254,29 @@ jobs:
           # deliberately not part of the key.
           key: apollo-kernel-${{ inputs.unixnu_ref }}-${{ inputs.device_ref }}-${{ inputs.unique_chip_id }}-${{ hashFiles('apollopro/configs/**', 'apollopro/patches/**', 'apollopro/package/**', 'apollopro/scripts/**', 'apollopro/dts/**') }}
 
+      - name: Work around ArmCpu's missing platform-sleep hook
+        # UniXNU/ArmCpu (pinned 5f37026) declares arm64_platform_sleep_hook as
+        # __attribute__((weak_import)): a kext semantic. The kernel is linked
+        # statically, where a weak import still needs a definition, and
+        # xnu-12377 has none -> "Undefined symbols for architecture arm64".
+        # Make it a file-local pointer instead. Platform sleep only runs when
+        # the boot-arg platform-sleep=1 asks for it, so nothing changes at boot.
+        run: |
+          f=$(find unixnu/out -path '*ArmCpu/ArmCpu.cpp' | head -1)
+          test -n "$f" || { echo 'ArmCpu.cpp not found in the fetched components'; exit 1; }
+          python3 - "$f" <<'PY'
+          import re, sys
+          p = sys.argv[1]
+          s = open(p).read()
+          out = re.sub(r'^extern "C" void \(\*arm64_platform_sleep_hook\).*$',
+                       'static void (*arm64_platform_sleep_hook) (boolean_t boot_cpu) = nullptr;',
+                       s, count=1, flags=re.M)
+          if out == s:
+              sys.exit('hook declaration not found in ' + p)
+          open(p, 'w').write(out)
+          print('patched', p)
+          PY
+
       - name: Build the kernel
         if: steps.kernel-cache.outputs.cache-hit != 'true'
         env:
