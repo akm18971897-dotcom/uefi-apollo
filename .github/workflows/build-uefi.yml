@@ -120,7 +120,11 @@ jobs:
       - name: Resolve the device configuration
         run: |
           cd unixnu
-          ./unixnu defconfig apollopro_defconfig -D ../apollopro
+          # The board name follows whichever device repo was checked out (lmi for a
+          # smoke test, apollopro for the real image), so read it from board.toml.
+          cfg=$(python3 -c "import tomllib;print(tomllib.load(open('../apollopro/board.toml','rb'))['kernel']['defconfig'])")
+          echo "defconfig: $cfg"
+          ./unixnu defconfig "$cfg" -D ../apollopro
           ./unixnu fetch -D ../apollopro
           ./unixnu status -D ../apollopro
 
@@ -229,7 +233,11 @@ jobs:
       - name: Resolve the device configuration
         run: |
           cd unixnu
-          ./unixnu defconfig apollopro_defconfig -D ../apollopro
+          # The board name follows whichever device repo was checked out (lmi for a
+          # smoke test, apollopro for the real image), so read it from board.toml.
+          cfg=$(python3 -c "import tomllib;print(tomllib.load(open('../apollopro/board.toml','rb'))['kernel']['defconfig'])")
+          echo "defconfig: $cfg"
+          ./unixnu defconfig "$cfg" -D ../apollopro
           # The kernel patch series references kits/XnuPrelink, which only exists
           # after the feeds and submodules are fetched.
           ./unixnu fetch -D ../apollopro
@@ -381,7 +389,11 @@ jobs:
       - name: Resolve the device configuration
         run: |
           cd unixnu
-          ./unixnu defconfig apollopro_defconfig -D ../apollopro
+          # The board name follows whichever device repo was checked out (lmi for a
+          # smoke test, apollopro for the real image), so read it from board.toml.
+          cfg=$(python3 -c "import tomllib;print(tomllib.load(open('../apollopro/board.toml','rb'))['kernel']['defconfig'])")
+          echo "defconfig: $cfg"
+          ./unixnu defconfig "$cfg" -D ../apollopro
           ./unixnu fetch -D ../apollopro
 
       - name: Build the userdata root image
