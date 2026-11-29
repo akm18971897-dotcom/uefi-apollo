@@ -277,7 +277,15 @@ jobs:
                        s, count=1, flags=re.M)
           if out == s:
               sys.exit('hook declaration not found in ' + p)
-          open(p, 'w').write(out)
+          # A file-local pointer makes "&arm64_platform_sleep_hook" a constant
+          # true, which -Werror turns into a build failure. Test the pointer
+          # itself: it stays null, so platform-sleep stays off unless it is
+          # assigned, and nothing warns.
+          out2 = out.replace('sleep == 1 && &arm64_platform_sleep_hook',
+                             'sleep == 1 && arm64_platform_sleep_hook')
+          if out2 == out:
+              sys.exit('the sleep-hook test was not found in ' + p)
+          open(p, 'w').write(out2)
           print('patched', p)
           PY
 
