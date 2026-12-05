@@ -254,6 +254,34 @@ jobs:
           # deliberately not part of the key.
           key: apollo-kernel-${{ inputs.unixnu_ref }}-${{ inputs.device_ref }}-${{ inputs.unique_chip_id }}-${{ hashFiles('apollopro/configs/**', 'apollopro/patches/**', 'apollopro/package/**', 'apollopro/scripts/**', 'apollopro/dts/**') }}
 
+      - name: Probe machine_startup on the framebuffer
+        # The boot-progress patch edits osfmk/arm/arm_init.c, a 32-bit file that
+        # arm64 never compiles, and its only compiled call site
+        # (kernel_bootstrap_log) runs late. Insert the probe at the earliest
+        # arm64 entry instead, and fail loudly if the anchor is not found.
+        run: |
+          f=$(find unixnu -path '*/osfmk/kern/startup.c' -not -path '*/.git/*' 2>/dev/null | head -1)
+          if [ -z "$f" ]; then
+            echo "startup.c not on disk (kernel restored from cache); nothing to probe"
+            exit 0
+          fi
+          echo "probing $f"
+          python3 - "$f" <<'PY'
+          import re, sys
+          p = sys.argv[1]
+          s = open(p).read()
+          if 'boot_progress_stage' in s:
+              print('already probed'); sys.exit(0)
+          # The arm64 machine_startup body begins after this declaration block.
+          m = re.search(r'machine_startup\s*\(boot_args\s*\*args\)\s*\n\{\n', s)
+          if not m:
+              sys.exit('machine_startup(boot_args *args) not found in ' + p)
+          body = m.end()
+          s = s[:body] + '\tboot_progress_stage("machine_startup entered");\n' + s[body:]
+          open(p, 'w').write(s)
+          print('inserted probe at machine_startup')
+          PY
+
       - name: Work around ArmCpu's missing platform-sleep hook
         # UniXNU/ArmCpu (pinned 5f37026) declares arm64_platform_sleep_hook as
         # __attribute__((weak_import)): a kext semantic. The kernel is linked
