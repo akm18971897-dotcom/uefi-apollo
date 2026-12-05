@@ -273,9 +273,12 @@ jobs:
           if 'boot_progress_stage' in s:
               print('already probed'); sys.exit(0)
           # The arm64 machine_startup body begins after this declaration block.
-          m = re.search(r'machine_startup\s*\(boot_args\s*\*args\)\s*\n\{\n', s)
+          m = re.search(r'\bmachine_startup\s*\([^)]*\)\s*\n?\s*\{', s)
           if not m:
-              sys.exit('machine_startup(boot_args *args) not found in ' + p)
+              i = s.find('machine_startup')
+              sys.exit('machine_startup not found in ' + p +
+                       (' (saw: ' + repr(s[i-40:i+120]) + ')' if i >= 0 else ''))
+          print('anchor:', repr(s[m.start():m.end()]))
           body = m.end()
           s = s[:body] + '\tboot_progress_stage("machine_startup entered");\n' + s[body:]
           open(p, 'w').write(s)
